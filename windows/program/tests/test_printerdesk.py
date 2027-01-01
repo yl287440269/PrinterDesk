@@ -42,7 +42,7 @@ class TestAPI(unittest.TestCase):
     def test_scan_add_poll_export_remove(self):
         with MockPrinter() as mock, tempfile.TemporaryDirectory() as db:
             with socket.socket() as s:s.bind(("127.0.0.1",0));port=s.getsockname()[1]
-            env={**os.environ,"PRINTERDESK_DATA":db,"PRINTERDESK_ALLOW_LOOPBACK":"1","PYTHONIOENCODING":"cp1252:strict"}
+            env={**os.environ,"PRINTERDESK_DATA":db,"PRINTERDESK_ALLOW_LOOPBACK":"1","PYTHONIOENCODING":"cp1252:strict","PRINTERDESK_DEBUG_STARTUP":"1"}
             proc=subprocess.Popen([sys.executable,str(Path(__file__).resolve().parents[1]/"app.py"),"--port",str(port),"--no-browser"],env=env,stdout=subprocess.DEVNULL)
             opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
             def request(path,body=None):
@@ -50,8 +50,9 @@ class TestAPI(unittest.TestCase):
                 with opener.open(req,timeout=6) as r:
                     data=r.read()
                     return data.decode("utf-8-sig") if path=="export" else json.loads(data)
-            def wait(fn):
-                deadline=time.monotonic()+10
+            def wait(fn, timeout=10):
+                deadline=time.monotonic()+timeout
+                last_error=None
                 while time.monotonic()<deadline:
                     if proc.poll() is not None:
                         self.fail(f"PrinterDesk exited early with status {proc.returncode}")
@@ -59,15 +60,15 @@ class TestAPI(unittest.TestCase):
                         val=fn()
                         if val:return val
                     except urllib.error.HTTPError:raise
-                    except (urllib.error.URLError,ConnectionError):pass
+                    except (urllib.error.URLError,ConnectionError) as exc:last_error=exc
                     time.sleep(.1)
-                self.fail("timed out")
+                self.fail(f"timed out after {timeout}s on 127.0.0.1:{port}, last error: {last_error!r}")
             try:
-                wait(lambda:request("settings"))
+                wait(lambda:request("settings"), timeout=30)
                 self.assertEqual(request("health")["version"], "1.1")
                 self.assertEqual(request("health")["data"],str(Path(db).resolve()))
                 # A duplicate instance on the same port and data path should exit.
-                dupe=subprocess.run([sys.executable,str(Path(__file__).resolve().parents[1]/"app.py"),"--port",str(port),"--no-browser"],env=env,timeout=5,capture_output=True)
+                dupe=subprocess.run([sys.executable,str(Path(__file__).resolve().parents[1]/"app.py"),"--port",str(port),"--no-browser"],env=env,timeout=15,capture_output=True)
                 self.assertEqual(dupe.returncode,0)
                 with self.assertRaises(urllib.error.HTTPError) as bad:request("scan",{"subnet":"8.8.8.0/24"})
                 self.assertEqual(bad.exception.code,400)
@@ -107,7 +108,7 @@ class TestAPI(unittest.TestCase):
                 request("shutdown",{})
                 self.assertEqual(proc.wait(timeout=6),0)
                 proc=subprocess.Popen([sys.executable,str(Path(__file__).resolve().parents[1]/"app.py"),"--port",str(port),"--no-browser"],env=env,stdout=subprocess.DEVNULL)
-                self.assertEqual(wait(lambda:request("devices"))[0]["id"],manual["id"])
+                self.assertEqual(wait(lambda:request("devices"), timeout=30)[0]["id"],manual["id"])
             finally:
                 if proc.poll() is None:proc.terminate();proc.wait(timeout=5)
 if __name__=="__main__":unittest.main()

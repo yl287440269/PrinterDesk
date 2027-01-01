@@ -1,4 +1,11 @@
 """PrinterDesk: a local printer-monitoring web service. Python 3.9+."""
+import os
+
+_TRACE_STARTUP = __name__ == "__main__" and os.environ.get("PRINTERDESK_DEBUG_STARTUP") == "1"
+if _TRACE_STARTUP:
+    import faulthandler
+    faulthandler.dump_traceback_later(8, repeat=True)
+
 import argparse
 import concurrent.futures as cf
 import csv
@@ -7,10 +14,10 @@ import http.server
 import io
 import ipaddress
 import json
-import os
 from pathlib import Path
 import re
 import sqlite3
+import socketserver
 import sys
 import urllib.request
 import threading
@@ -238,6 +245,12 @@ def export_csv():
           d.get("seen",""),"; ".join(d["alerts"])]])
     return ("\ufeff"+out.getvalue()).encode("utf-8")
 
+class LoopbackServer(http.server.ThreadingHTTPServer):
+    def server_bind(self):
+        # We only bind a literal loopback address. Reverse DNS can block startup.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
 class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self,fmt,*args): pass
     def allowed(self):
@@ -375,7 +388,7 @@ def main():
     server=None
     for port in ports:
         try:
-            server=http.server.ThreadingHTTPServer(("127.0.0.1",port),Handler)
+            server=LoopbackServer(("127.0.0.1",port),Handler)
             break
         except OSError:pass
     if server is None:raise SystemExit("本地端口无法绑定，请使用 --port 指定其他端口")
@@ -383,6 +396,7 @@ def main():
     url=f"http://127.0.0.1:{server.server_port}"
     print(f"PrinterDesk {VERSION} 已启动：{url}\n数据目录：{DATA}\n在系统设置中退出，或按 Ctrl+C 停止。",flush=True)
     if not args.no_browser:threading.Timer(.5,lambda:webbrowser.open(url)).start()
+    if _TRACE_STARTUP:faulthandler.cancel_dump_traceback_later()
     try:server.serve_forever()
     except KeyboardInterrupt:pass
     finally:
