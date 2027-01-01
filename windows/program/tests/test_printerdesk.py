@@ -42,19 +42,23 @@ class TestAPI(unittest.TestCase):
     def test_scan_add_poll_export_remove(self):
         with MockPrinter() as mock, tempfile.TemporaryDirectory() as db:
             with socket.socket() as s:s.bind(("127.0.0.1",0));port=s.getsockname()[1]
-            env={**os.environ,"PRINTERDESK_DATA":db,"PRINTERDESK_ALLOW_LOOPBACK":"1"}
-            proc=subprocess.Popen([sys.executable,str(Path(__file__).resolve().parents[1]/"app.py"),"--port",str(port),"--no-browser"],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            env={**os.environ,"PRINTERDESK_DATA":db,"PRINTERDESK_ALLOW_LOOPBACK":"1","PYTHONIOENCODING":"cp1252:strict"}
+            proc=subprocess.Popen([sys.executable,str(Path(__file__).resolve().parents[1]/"app.py"),"--port",str(port),"--no-browser"],env=env,stdout=subprocess.DEVNULL)
+            opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
             def request(path,body=None):
                 req=urllib.request.Request(f"http://127.0.0.1:{port}/api/{path}",data=json.dumps(body).encode() if body is not None else None,headers={"Content-Type":"application/json"})
-                with urllib.request.urlopen(req,timeout=6) as r:
+                with opener.open(req,timeout=6) as r:
                     data=r.read()
                     return data.decode("utf-8-sig") if path=="export" else json.loads(data)
             def wait(fn):
                 deadline=time.monotonic()+10
                 while time.monotonic()<deadline:
+                    if proc.poll() is not None:
+                        self.fail(f"PrinterDesk exited early with status {proc.returncode}")
                     try:
                         val=fn()
                         if val:return val
+                    except urllib.error.HTTPError:raise
                     except (urllib.error.URLError,ConnectionError):pass
                     time.sleep(.1)
                 self.fail("timed out")
@@ -102,7 +106,7 @@ class TestAPI(unittest.TestCase):
                 self.assertTrue(manual["added"])
                 request("shutdown",{})
                 self.assertEqual(proc.wait(timeout=6),0)
-                proc=subprocess.Popen([sys.executable,str(Path(__file__).resolve().parents[1]/"app.py"),"--port",str(port),"--no-browser"],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                proc=subprocess.Popen([sys.executable,str(Path(__file__).resolve().parents[1]/"app.py"),"--port",str(port),"--no-browser"],env=env,stdout=subprocess.DEVNULL)
                 self.assertEqual(wait(lambda:request("devices"))[0]["id"],manual["id"])
             finally:
                 if proc.poll() is None:proc.terminate();proc.wait(timeout=5)

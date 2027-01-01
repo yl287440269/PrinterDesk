@@ -351,6 +351,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):self.dispatch("POST")
 
 def main():
+    # Redirected streams on Windows may use a legacy code page. A localized
+    # startup message must never prevent the local server from starting.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")
     p=argparse.ArgumentParser(description="PrinterDesk 局域网打印机管理")
     p.add_argument("--port",type=int,default=None);p.add_argument("--no-browser",action="store_true")
     args=p.parse_args()
