@@ -1,0 +1,45 @@
+name: printerdesk
+services:
+  printerdesk:
+    image: printerdesk:1.2
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    init: true
+    user: "10001:10001"
+    environment:
+      PRINTERDESK_ADMIN_USER: admin
+      PRINTERDESK_ADMIN_PASSWORD: "${PRINTERDESK_ADMIN_PASSWORD:?Run deploy.sh first}"
+      PRINTERDESK_ALLOWED_HOSTS: "${PRINTERDESK_PUBLISH_IP:-127.0.0.1},127.0.0.1,localhost"
+      PRINTERDESK_DATA: /data
+      PRINTERDESK_TLS_CERT: /data/tls/server.crt
+      PRINTERDESK_TLS_KEY: /data/tls/server.key
+      TZ: Asia/Shanghai
+    ports:
+      - "${PRINTERDESK_PUBLISH_IP:-127.0.0.1}:${PRINTERDESK_PORT:-8765}:8765/tcp"
+    volumes:
+      - printerdesk_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 180
+    stop_grace_period: 35s
+    healthcheck:
+      test: ["CMD", "python", "/app/healthcheck.py"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+volumes:
+  printerdesk_data:
+    name: printerdesk_data

@@ -1,0 +1,29 @@
+#!/bin/bash
+set -u
+BASE="$(cd "$(dirname "$0")/../Resources" && pwd)" || exit 1
+APP_SUPPORT="$HOME/Library/Application Support/PrinterDesk"
+mkdir -p "$APP_SUPPORT/data" "$APP_SUPPORT/logs" || exit 1
+chmod 700 "$APP_SUPPORT" "$APP_SUPPORT/data" "$APP_SUPPORT/logs" 2>/dev/null || true
+export PRINTERDESK_DATA="$APP_SUPPORT/data"
+export PYTHONUNBUFFERED=1
+LOG="$APP_SUPPORT/logs/launcher.log"
+PYTHON=""
+for candidate in "/Library/Frameworks/Python.framework/Versions/Current/bin/python3" "/opt/homebrew/bin/python3" "/usr/local/bin/python3" "/usr/bin/python3"; do
+    if [[ "$candidate" == "/usr/bin/python3" ]]; then
+        /usr/bin/xcode-select -p >/dev/null 2>&1 || continue
+    fi
+    if [[ -x "$candidate" ]] && "$candidate" -c 'import sys,sqlite3; assert sys.version_info >= (3,9)' >/dev/null 2>&1; then
+        PYTHON="$candidate"
+        break
+    fi
+done
+if [[ -z "$PYTHON" ]]; then
+    response=$(/usr/bin/osascript -e 'display dialog "请先安装 Python 3.9 或更新版本（所有其他运行依赖已包含在系统标准库中）。" with title "PrinterDesk" buttons {"取消", "打开官方下载页面"} default button "打开官方下载页面"' 2>/dev/null || true)
+    if [[ "$response" == *"打开官方下载页面"* ]]; then /usr/bin/open 'https://www.python.org/downloads/macos/'; fi
+    exit 1
+fi
+printf '\n--- %s ---\n' "$(date)" >> "$LOG"
+if ! "$PYTHON" "$BASE/app.py" >> "$LOG" 2>&1; then
+    /usr/bin/osascript -e 'display alert "PrinterDesk 未能启动" message "请检查用户资源库 Application Support/PrinterDesk/logs/launcher.log 中的日志，或使用终端启动。"' >/dev/null 2>&1 || true
+    exit 1
+fi

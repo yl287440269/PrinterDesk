@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+ <key>CFBundleName</key><string>PrinterDesk</string>
+ <key>CFBundleDisplayName</key><string>PrinterDesk 打印机管理</string>
+ <key>CFBundleIdentifier</key><string>local.printerdesk.manager</string>
+ <key>CFBundleExecutable</key><string>PrinterDesk</string>
+ <key>CFBundlePackageType</key><string>APPL</string>
+ <key>CFBundleShortVersionString</key><string>1.1</string>
+ <key>CFBundleVersion</key><string>1.1</string>
+ <key>LSUIElement</key><true/>
+ <key>NSLocalNetworkUsageDescription</key><string>PrinterDesk 需要访问您指定的局域网，以发现打印机并通过 SNMP 读取设备状态和耗材。</string>
+</dict>
+</plist>

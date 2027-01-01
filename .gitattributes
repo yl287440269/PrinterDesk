@@ -1,0 +1,12 @@
+* text=auto
+*.cmd text eol=crlf
+*.sh text eol=lf
+*.command text eol=lf
+*.py text eol=lf
+*.js text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.md text eol=lf
+*.plist text eol=lf
+*.yaml text eol=lf
+*.app/Contents/MacOS/PrinterDesk text eol=lf

@@ -1,0 +1,7 @@
+**
+!Dockerfile
+!app.py
+!snmp.py
+!healthcheck.py
+!web/
+!web/**
